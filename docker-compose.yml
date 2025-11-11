@@ -1,0 +1,63 @@
+version: '3.8'
+
+services:
+  liponext-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: liponext-website
+    restart: unless-stopped
+    ports:
+      - "80:80"    # Port HTTP
+      - "443:443"  # Port HTTPS (si SSL configuré)
+    volumes:
+      # Optionnel: monter les logs
+      - ./logs/nginx:/var/log/nginx
+    environment:
+      - NODE_ENV=production
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.liponext.rule=Host(`votre-domaine.com`)"
+      - "traefik.http.routers.liponext.entrypoints=websecure"
+      - "traefik.http.routers.liponext.tls.certresolver=myresolver"
+    networks:
+      - liponext-network
+
+  # Service PHP backend (pour plus tard)
+  liponext-api:
+    image: php:8.2-fpm-alpine
+    container_name: liponext-api
+    restart: unless-stopped
+    volumes:
+      - ./backend:/var/www/html
+    environment:
+      - PHP_ENV=production
+    networks:
+      - liponext-network
+    profiles:
+      - backend  # Démarrer seulement si spécifié
+
+  # Base de données (pour plus tard)
+  liponext-db:
+    image: mysql:8.0
+    container_name: liponext-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: secure_password_here
+      MYSQL_DATABASE: liponext
+      MYSQL_USER: liponext_user
+      MYSQL_PASSWORD: user_password_here
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - liponext-network
+    profiles:
+      - backend
+
+volumes:
+  mysql_data:
+
+networks:
+  liponext-network:
+    driver: bridge
